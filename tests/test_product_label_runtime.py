@@ -129,16 +129,31 @@ def test_product_label_service_rejects_invalid_base64() -> None:
 
 
 def test_kie_model_client_sends_request_id(monkeypatch) -> None:
-    class FakeResponse:
+    class FakeHealthResponse:
         def raise_for_status(self):
             return None
 
         def json(self):
             return {
-                "success": True,
-                "data": {
+                "status": "ok",
+            }
+
+    class FakeExtractResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {
+                "request_id": "analysis-1",
+                "status": "completed",
+                "message": "Extraction completed",
+                "result": {
                     "product_name": "Sua ABC",
                 },
+                "error_code": None,
+                "error_message": None,
+                "service_version": "1.0.0",
+                "processing_time": 0.01,
             }
 
     class FakeAsyncClient:
@@ -158,14 +173,14 @@ def test_kie_model_client_sends_request_id(monkeypatch) -> None:
             FakeAsyncClient.last_get = {
                 "url": url,
             }
-            return FakeResponse()
+            return FakeHealthResponse()
 
         async def post(self, url: str, json: dict):
             FakeAsyncClient.last_post = {
                 "url": url,
                 "json": json,
             }
-            return FakeResponse()
+            return FakeExtractResponse()
 
     monkeypatch.setattr(
         "src.services.kie_model_client.httpx.AsyncClient",

@@ -38,10 +38,12 @@ class KieModelClient:
         if not isinstance(payload, dict):
             raise ValueError("AIaaS returned invalid response")
 
-        if payload.get("success") is False:
-            raise ValueError("AIaaS extraction failed")
+        status = str(payload.get("status", "")).lower()
+        if status != "completed":
+            error_code = payload.get("error_code") or "unknown_error"
+            raise ValueError(f"AIaaS extraction failed: {error_code}")
 
-        data = payload.get("data", payload)
+        data = payload.get("result")
         if not isinstance(data, dict):
             raise ValueError("AIaaS returned invalid data")
 
