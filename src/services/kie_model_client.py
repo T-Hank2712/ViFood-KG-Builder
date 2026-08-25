@@ -24,15 +24,22 @@ class KieModelClient:
         async with httpx.AsyncClient(
             timeout=self.settings.kie_model_timeout_seconds
         ) as client:
-            response = await client.post(
-                f"{self.settings.kie_model_url.rstrip('/')}/extract-label",
-                json={
-                    "request_id": request_id,
-                    "image_base64": image_base64,
-                    "content_type": content_type
-                },
-            )
-            response.raise_for_status()
+            try:
+                response = await client.post(
+                    f"{self.settings.kie_model_url.rstrip('/')}/extract-label",
+                    json={
+                        "request_id": request_id,
+                        "image_base64": image_base64,
+                        "content_type": content_type
+                    },
+                )
+                response.raise_for_status()
+            except httpx.TimeoutException as exc:
+                raise ValueError("AIaaS extraction failed: timeout") from exc
+            except httpx.HTTPError as exc:
+                raise ValueError(
+                    "AIaaS extraction failed: ai_unavailable"
+                ) from exc
 
         payload = response.json()
         if not isinstance(payload, dict):
@@ -40,8 +47,10 @@ class KieModelClient:
 
         status = str(payload.get("status", "")).lower()
         if status != "completed":
-            error_code = payload.get("error_code") or "unknown_error"
-            raise ValueError(f"AIaaS extraction failed: {error_code}")
+            error_code = payload.get("error_code") or status or "unknown_error"
+            raise ValueError(
+                f"AIaaS extraction failed: {status}:{error_code}"
+            )
 
         data = payload.get("result")
         if not isinstance(data, dict):

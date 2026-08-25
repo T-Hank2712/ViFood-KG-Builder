@@ -207,3 +207,64 @@ def test_kie_model_client_sends_request_id(monkeypatch) -> None:
         "image_base64": base64.b64encode(b"image-bytes").decode("utf-8"),
         "content_type": "image/png",
     }
+
+
+def test_kie_model_client_rejects_aiaas_error_envelope(monkeypatch) -> None:
+    class FakeHealthResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {
+                "status": "ok",
+            }
+
+    class FakeExtractResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {
+                "request_id": "analysis-1",
+                "status": "invalid_result",
+                "message": "Model output is invalid",
+                "result": None,
+                "error_code": "invalid_model_output",
+                "error_message": "Model output is invalid",
+                "service_version": "1.0.0",
+                "processing_time": 0.01,
+            }
+
+    class FakeAsyncClient:
+        def __init__(self, timeout: int):
+            self.timeout = timeout
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return None
+
+        async def get(self, url: str):
+            return FakeHealthResponse()
+
+        async def post(self, url: str, json: dict):
+            return FakeExtractResponse()
+
+    monkeypatch.setattr(
+        "src.services.kie_model_client.httpx.AsyncClient",
+        FakeAsyncClient,
+    )
+
+    client = KieModelClient()
+    with pytest.raises(
+        ValueError,
+        match="AIaaS extraction failed: invalid_result:invalid_model_output",
+    ):
+        asyncio.run(
+            client.extract_label(
+                image_bytes=b"image-bytes",
+                content_type="image/png",
+                request_id="analysis-1",
+            )
+        )
