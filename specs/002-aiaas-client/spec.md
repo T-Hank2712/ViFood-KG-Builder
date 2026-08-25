@@ -2,11 +2,11 @@
 
 **Feature Branch**: `002-aiaas-client`
 
-**Created**: 2026-08-25
+**Created**: 2026-06-19
 
 **Status**: Đã duyệt cho quy trình AI4SE
 
-**Input**: Mô tả của người dùng: "Builder gọi `LLM-KIE 2 /extract-label` bằng `request_id`, `image_base64`, `content_type`, áp dụng timeout/error mapping và validate response trước khi normalize/linking."
+**Input**: Mô tả của người dùng: "Builder gọi `LLM-KIE 2 /extract-label` bằng `request_id`, `image_base64`, `content_type`, áp dụng timeout/error mapping, validate response envelope và chuyển extraction `result` sang bước normalize/linking."
 
 ## AI4SE Context *(mandatory)*
 
@@ -47,12 +47,28 @@ Builder dừng pipeline khi AIaaS timeout, lỗi hoặc trả schema không hợ
 1. **Given** AIaaS timeout, **When** Builder xử lý, **Then** Builder trả lỗi có cấu trúc cho Backend API.
 2. **Given** AIaaS response sai schema, **When** Builder validate, **Then** pipeline dừng trước graph linking.
 
+---
+
+### User Story 3 - Nhận Field-Level Invalid Result Từ AIaaS (Priority: P1)
+
+Builder nhận `result` từ AIaaS có thể chứa field-level `invalid_result` cho các trường model không trích xuất được.
+
+**Why this priority**: Field `invalid_result` là tín hiệu contract hợp lệ, nhưng không được xử lý như dữ liệu trích xuất đúng.
+
+**Independent Test**: Mock AIaaS trả `status=completed` với `ingredients`, `additives`, `nutritions` hoặc `warning` là object `invalid_result`.
+
+**Acceptance Scenarios**:
+
+1. **Given** AIaaS trả top-level `status=completed`, **When** `result.ingredients.status=invalid_result`, **Then** Builder vẫn nhận response nhưng không đưa field đó đi linking.
+2. **Given** `result.warning.status=invalid_result`, **When** build final response, **Then** Builder không đưa warning invalid vào response public.
+
 ### Edge Cases
 
 - Builder không nhận `s3_key`, `image_ref` hoặc storage key làm input phân tích.
 - Builder không đọc S3, không lưu MongoDB history và không quản lý token người dùng.
 - Builder không trả raw graph, provenance, source nodes, debug payload hoặc internal error details trong response public.
 - Contract thay đổi phải được đối chiếu với `Sys-docs/03-api-contracts` và các project liên quan.
+- Field-level `invalid_result` trong `result` không phải lỗi top-level của AIaaS, nhưng phải bị bỏ qua ở bước normalize/link/final response.
 - Không log ảnh/base64 đầy đủ, secret, API key hoặc Neo4j credential.
 
 ## Requirements *(mandatory)*
@@ -65,12 +81,15 @@ Builder dừng pipeline khi AIaaS timeout, lỗi hoặc trả schema không hợ
 - **FR-004**: Builder PHẢI validate AIaaS success response trước khi normalize/linking.
 - **FR-005**: Builder PHẢI map lỗi AIaaS timeout/HTTP/schema thành lỗi có kiểm soát.
 - **FR-006**: Builder KHÔNG ĐƯỢC tự chạy model vision/LLM thay AIaaS.
+- **FR-007**: Builder PHẢI nhận diện field-level `invalid_result` trong `result`.
+- **FR-008**: Builder KHÔNG ĐƯỢC đưa field-level `invalid_result` vào linking hoặc final public response như dữ liệu hợp lệ.
 
 ### Key Entities
 
 - **KieModelClient**: client nội bộ gọi LLM-KIE 2.
 - **AiaasExtractionRequest**: request gửi sang AIaaS.
 - **AiaasExtraction**: extraction JSON ban đầu từ AIaaS.
+- **FieldInvalidResult**: object trong `result` có `status=invalid_result`, biểu thị một field không trích xuất được.
 - **AiaasFailure**: timeout/HTTP/schema error được map cho Backend API.
 
 ## Success Criteria *(mandatory)*
@@ -81,8 +100,9 @@ Builder dừng pipeline khi AIaaS timeout, lỗi hoặc trả schema không hợ
 - **SC-002**: Request có `request_id` được truyền xuyên suốt.
 - **SC-003**: AIaaS failure không đi tiếp sang linking.
 - **SC-004**: Invalid AIaaS response bị chặn.
-- **SC-005**: Pytest AIaaS client pass.
-- **SC-006**: Evidence AI4SE ghi rõ Builder không tự chạy model.
+- **SC-005**: Field-level `invalid_result` không đi vào linking hoặc final response public.
+- **SC-006**: Pytest AIaaS client pass.
+- **SC-007**: Evidence AI4SE ghi rõ Builder không tự chạy model.
 
 ## Assumptions
 

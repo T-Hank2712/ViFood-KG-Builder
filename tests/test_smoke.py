@@ -242,3 +242,32 @@ def test_final_label_response_omits_ingredients_without_wikidata_detail() -> Non
     assert response == {
         "product_name": "Sua ABC",
     }
+
+
+def test_final_label_response_omits_field_level_invalid_result() -> None:
+    mapper = FinalLabelResponseMapper()
+    invalid_result = {
+        "status": "invalid_result",
+        "error_code": "field_not_extracted",
+        "error_message": "Field could not be extracted from the label image",
+    }
+
+    response = mapper.build(
+        raw_extraction={
+            "product_name": "Sua ABC",
+            "warning": invalid_result,
+            "origin": invalid_result,
+            "ingredients": invalid_result,
+            "additives": invalid_result,
+            "nutritions": invalid_result,
+            "net_weight": "180 ml",
+        },
+        nutrient_results=[],
+        additive_results=[],
+        ingredient_results=[],
+    )
+
+    assert response == {
+        "product_name": "Sua ABC",
+        "net_weight": "180 ml",
+    }

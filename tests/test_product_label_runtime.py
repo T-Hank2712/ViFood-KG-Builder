@@ -200,7 +200,7 @@ def test_kie_model_client_sends_request_id(monkeypatch) -> None:
         "product_name": "Sua ABC",
     }
     assert FakeAsyncClient.last_get == {
-        "url": "http://localhost:8001/health",
+        "url": client.settings.kie_model_health_url,
     }
     assert FakeAsyncClient.last_post["json"] == {
         "request_id": "analysis-1",
@@ -268,3 +268,38 @@ def test_kie_model_client_rejects_aiaas_error_envelope(monkeypatch) -> None:
                 request_id="analysis-1",
             )
         )
+
+
+def test_product_label_service_ignores_field_level_invalid_result() -> None:
+    invalid_result = {
+        "status": "invalid_result",
+        "error_code": "field_not_extracted",
+        "error_message": "Field could not be extracted from the label image",
+    }
+
+    class FakeKieModelClient:
+        async def extract_label(self, image_bytes, content_type, request_id):
+            return {
+                "product_name": "Sua ABC",
+                "ingredients": invalid_result,
+                "additives": invalid_result,
+                "nutritions": invalid_result,
+                "warning": invalid_result,
+                "net_weight": "180 ml",
+            }
+
+    service = ProductLabelService()
+    service.kie_model_client = FakeKieModelClient()
+
+    result = asyncio.run(
+        service.analyze_from_payload(
+            request_id="analysis-1",
+            image_base64=base64.b64encode(b"image-bytes").decode("utf-8"),
+            content_type="image/png",
+        )
+    )
+
+    assert result == {
+        "product_name": "Sua ABC",
+        "net_weight": "180 ml",
+    }

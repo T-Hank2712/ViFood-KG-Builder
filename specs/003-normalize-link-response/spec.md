@@ -2,11 +2,11 @@
 
 **Feature Branch**: `003-normalize-link-response`
 
-**Created**: 2026-08-25
+**Created**: 2026-06-27
 
 **Status**: Đã duyệt cho quy trình AI4SE
 
-**Input**: Mô tả của người dùng: "Builder normalize extraction JSON từ AIaaS, link nutrient/additive/ingredient với Neo4j/KG contract và build response phân tích public cho Backend API."
+**Input**: Mô tả của người dùng: "Builder normalize extraction JSON từ AIaaS, bỏ qua field-level `invalid_result`, link nutrient/additive/ingredient hợp lệ với Neo4j/KG contract và build response phân tích public cho Backend API."
 
 ## AI4SE Context *(mandatory)*
 
@@ -30,7 +30,7 @@ Builder chuẩn hóa extraction JSON từ AIaaS thành cấu trúc có thể lin
 **Acceptance Scenarios**:
 
 1. **Given** AIaaS extraction có ingredients/additives/nutritions, **When** Builder normalize, **Then** dữ liệu được chuẩn hóa thành item public.
-2. **Given** field thiếu hoặc rỗng, **When** normalize, **Then** Builder bỏ qua an toàn hoặc trả text-only item.
+2. **Given** field thiếu, rỗng hoặc có `status=invalid_result`, **When** normalize, **Then** Builder bỏ qua an toàn và không link field đó như dữ liệu hợp lệ.
 
 ---
 
@@ -46,6 +46,7 @@ Builder link entity với Neo4j/KG contract và trả response public cho Backen
 
 1. **Given** nutrient/additive/ingredient match graph, **When** build response, **Then** item có id public để app mở detail qua API.
 2. **Given** item không match graph, **When** build response, **Then** Builder trả text-only item, không tạo id giả.
+3. **Given** AIaaS field có `status=invalid_result`, **When** build response, **Then** Builder không đưa field đó vào response public.
 
 ### Edge Cases
 
@@ -53,6 +54,7 @@ Builder link entity với Neo4j/KG contract và trả response public cho Backen
 - Builder không đọc S3, không lưu MongoDB history và không quản lý token người dùng.
 - Builder không trả raw graph, provenance, source nodes, debug payload hoặc internal error details trong response public.
 - Contract thay đổi phải được đối chiếu với `Sys-docs/03-api-contracts` và các project liên quan.
+- Field-level `invalid_result` từ AIaaS phải bị bỏ qua trong sync services và final response mapper.
 - Không log ảnh/base64 đầy đủ, secret, API key hoặc Neo4j credential.
 
 ## Requirements *(mandatory)*
@@ -65,12 +67,15 @@ Builder link entity với Neo4j/KG contract và trả response public cho Backen
 - **FR-004**: Builder KHÔNG ĐƯỢC tạo tri thức chuẩn mới từ một nhãn runtime nếu chưa qua ViFood-KC quality gate.
 - **FR-005**: Builder PHẢI trả public response không chứa raw graph/debug/provenance nội bộ.
 - **FR-006**: Builder PHẢI trả text-only item khi không match được entity thay vì id giả.
+- **FR-007**: Builder PHẢI bỏ qua field-level `invalid_result` trước khi sync nutrient/additive/ingredient.
+- **FR-008**: Builder PHẢI không đưa field-level `invalid_result` vào final response public.
 
 ### Key Entities
 
 - **NormalizedExtraction**: dữ liệu AIaaS đã chuẩn hóa.
 - **LinkedEntityItem**: item có id/name/type khi match graph.
 - **TextOnlyItem**: item chỉ có text khi không match graph.
+- **FieldInvalidResult**: field AIaaS không trích xuất được và không được xử lý như dữ liệu hợp lệ.
 - **FinalLabelResponse**: response phân tích public trả cho Backend API.
 
 ## Success Criteria *(mandatory)*
@@ -81,8 +86,9 @@ Builder link entity với Neo4j/KG contract và trả response public cho Backen
 - **SC-002**: Entity match graph có id hợp lệ.
 - **SC-003**: Entity không match không tạo id giả.
 - **SC-004**: Response không chứa provenance/debug/raw graph.
-- **SC-005**: Pytest KG/link/runtime pass.
-- **SC-006**: Evidence AI4SE ghi rõ Neo4j ownership và KG contract.
+- **SC-005**: Response không chứa field-level `invalid_result`.
+- **SC-006**: Pytest KG/link/runtime pass.
+- **SC-007**: Evidence AI4SE ghi rõ Neo4j ownership và KG contract.
 
 ## Assumptions
 

@@ -5,6 +5,7 @@ import unicodedata
 from src.config.settings import load_settings
 from src.load.runtime_neo4j_service import Neo4jService
 from src.prompts.nutrient_duplicate_check import NUTRIENT_DUPLICATE_CHECK_PROMPT
+from src.services.aiaas_contract import is_invalid_result
 
 
 class NutrientSyncService:
@@ -98,11 +99,14 @@ class NutrientSyncService:
         return nutrient
 
     def _normalize_nutrients(self, nutrition) -> list[dict]:
+        if is_invalid_result(nutrition):
+            return []
+
         if isinstance(nutrition, list):
             return [
                 nutrient
                 for item in nutrition
-                if isinstance(item, dict)
+                if isinstance(item, dict) and not is_invalid_result(item)
                 for nutrient in [self._normalize_nutrient_item(item)]
                 if nutrient["name"]
             ]
@@ -116,7 +120,9 @@ class NutrientSyncService:
                     "unit": None
                 }
                 for name, value in nutrition.items()
-                if value not in (None, "", [])
+                if name not in {"status", "error_code", "error_message"}
+                and value not in (None, "", [])
+                and not is_invalid_result(value)
             ]
 
         return []

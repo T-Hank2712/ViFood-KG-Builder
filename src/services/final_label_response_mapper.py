@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from src.schemas.product_label import FinalLabelResponse, PublicLabelEntity
+from src.services.aiaas_contract import is_invalid_result
 
 
 LABEL_VISIBLE_FIELDS = {
@@ -57,6 +58,8 @@ class FinalLabelResponseMapper:
         response_data: dict[str, Any] = {}
 
         for key, value in raw_extraction.items():
+            if is_invalid_result(value):
+                continue
             if key in INTERNAL_FIELDS or key in GROUP_FIELDS:
                 continue
             if key in LABEL_VISIBLE_FIELDS or self._is_label_visible_extra(value):
@@ -94,6 +97,9 @@ class FinalLabelResponseMapper:
             raw_extraction.get("nutritions")
             or raw_extraction.get("nutrition")
         )
+        if is_invalid_result(raw_nutrition):
+            raw_nutrition = None
+
         nutrition: dict[str, Any] = {}
 
         if isinstance(raw_nutrition, dict):
@@ -200,6 +206,9 @@ class FinalLabelResponseMapper:
         )
 
     def _build_raw_entities(self, raw_value: Any) -> list[dict[str, Any]]:
+        if is_invalid_result(raw_value):
+            return []
+
         raw_items = raw_value if isinstance(raw_value, list) else [raw_value]
         entities: list[dict[str, Any]] = []
         seen: set[str] = set()
@@ -224,6 +233,8 @@ class FinalLabelResponseMapper:
 
     def _raw_entity_from_item(self, item: Any) -> PublicLabelEntity | None:
         if item in (None, "", [], {}):
+            return None
+        if is_invalid_result(item):
             return None
 
         if isinstance(item, dict):
@@ -274,10 +285,12 @@ class FinalLabelResponseMapper:
         )
 
     def _set_if_present(self, target: dict[str, Any], key: str, value: Any) -> None:
-        if self._is_present(value):
+        if not is_invalid_result(value) and self._is_present(value):
             target[key] = value
 
     def _is_present(self, value: Any) -> bool:
+        if is_invalid_result(value):
+            return False
         return value not in (None, "", [], {})
 
     def _is_label_visible_extra(self, value: Any) -> bool:

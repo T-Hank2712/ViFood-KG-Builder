@@ -7,6 +7,7 @@ from neo4j.exceptions import DriverError, Neo4jError
 
 from src.load.ingredient_repository import IngredientRepository
 from src.load.wikidata_ingredient_client import WikidataIngredientClient
+from src.services.aiaas_contract import is_invalid_result
 
 
 class IngredientSyncService:
@@ -59,6 +60,9 @@ class IngredientSyncService:
             return self._unresolved(ingredient)
 
     def _normalize_ingredients(self, ingredients: Any) -> list[dict[str, Any]]:
+        if is_invalid_result(ingredients):
+            return []
+
         raw_items = ingredients if isinstance(ingredients, list) else [ingredients]
         normalized_items: list[dict[str, Any]] = []
         seen: set[str] = set()
@@ -84,6 +88,8 @@ class IngredientSyncService:
 
     def _extract_name(self, item: Any) -> str | None:
         if item in (None, "", [], {}):
+            return None
+        if is_invalid_result(item):
             return None
 
         if isinstance(item, dict):

@@ -1,6 +1,7 @@
 import re
 
 from src.load.runtime_neo4j_service import Neo4jService
+from src.services.aiaas_contract import is_invalid_result
 
 
 class AdditiveSyncService:
@@ -25,6 +26,9 @@ class AdditiveSyncService:
         ]
 
     def _normalize_additives(self, additive) -> list[dict]:
+        if is_invalid_result(additive):
+            return []
+
         if isinstance(additive, list):
             additives = []
 
@@ -48,6 +52,9 @@ class AdditiveSyncService:
         return []
 
     def _normalize_additive_item(self, item) -> list[dict]:
+        if is_invalid_result(item):
+            return []
+
         if isinstance(item, dict):
             name = str(
                 item.get("name")

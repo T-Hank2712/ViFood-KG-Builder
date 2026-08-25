@@ -1,12 +1,12 @@
 # Implementation Plan: AIaaS Client
 
-**Branch**: `002-aiaas-client` | **Date**: 2026-08-25 | **Spec**: `spec.md`
+**Branch**: `002-aiaas-client` | **Date**: 2026-06-19 | **Spec**: `spec.md`
 
 **Input**: Đặc tả chức năng từ `/specs/002-aiaas-client/spec.md`
 
 ## Summary
 
-Chuẩn hóa và kiểm chứng chức năng `AIaaS Client` của ViFood-KG-Builder theo flow AI4SE: bắt đầu từ Sys-docs và AGENTS, dùng Spec Kit artifacts, chọn Codex skills đúng phạm vi, thực hiện hoặc rà soát code Builder, chạy pytest/contract checks, sau đó chờ người phát triển xác nhận và ghi evidence.
+Chuẩn hóa và kiểm chứng chức năng `AIaaS Client` của ViFood-KG-Builder theo flow AI4SE: gọi AIaaS đúng request schema, kiểm tra response envelope, phân biệt top-level failure với field-level `invalid_result`, chạy pytest/contract checks, sau đó chờ người phát triển xác nhận và ghi evidence.
 
 ## Technical Context
 
@@ -47,7 +47,7 @@ Sys-docs + root AGENTS.md + ViFood-KG-Builder/AGENTS.md
 
 - Chạy `python -m pytest -q` sau thay đổi code Builder nếu môi trường cho phép.
 - Với analyze API, kiểm tra request ảnh hợp lệ, reject `s3_key`/`image_ref`, error mapping.
-- Với AIaaS client, kiểm tra request schema, timeout/error mapping và invalid response không đi tiếp pipeline.
+- Với AIaaS client, kiểm tra request schema, timeout/error mapping, invalid response không đi tiếp pipeline và field-level `invalid_result` được truyền sang normalize như tín hiệu bỏ qua field.
 - Với normalize/link/response, kiểm tra nutrient/additive/ingredient linking, text-only fallback và no raw graph/debug payload.
 - Với security/logging, kiểm tra không log full image/base64, secret hoặc credential.
 - Ghi kết quả test, blocker hoặc checklist thủ công vào evidence log.

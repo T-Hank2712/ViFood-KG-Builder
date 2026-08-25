@@ -2,7 +2,7 @@
 
 **Feature Branch**: `004-contract-error-verification`
 
-**Created**: 2026-08-25
+**Created**: 2026-07-02
 
 **Status**: Đã duyệt cho quy trình AI4SE
 
@@ -31,6 +31,7 @@ Developer kiểm tra Builder khớp contract với Backend API, AIaaS và Neo4j/
 
 1. **Given** Builder đổi response, **When** kiểm chứng contract, **Then** Backend API và app-facing schema vẫn khớp.
 2. **Given** AIaaS output thay đổi, **When** Builder validate, **Then** lỗi được phát hiện trước khi response public.
+3. **Given** AIaaS trả field-level `invalid_result`, **When** Builder kiểm chứng contract, **Then** field đó không được link hoặc trả public như dữ liệu hợp lệ.
 
 ---
 
@@ -53,6 +54,7 @@ Developer kiểm tra Builder không trả lỗi nội bộ, không log ảnh/bas
 - Builder không đọc S3, không lưu MongoDB history và không quản lý token người dùng.
 - Builder không trả raw graph, provenance, source nodes, debug payload hoặc internal error details trong response public.
 - Contract thay đổi phải được đối chiếu với `Sys-docs/03-api-contracts` và các project liên quan.
+- Contract field-level `invalid_result` phải được kiểm chứng bằng test hoặc checklist khi AIaaS/Builder response thay đổi.
 - Không log ảnh/base64 đầy đủ, secret, API key hoặc Neo4j credential.
 
 ## Requirements *(mandatory)*
@@ -65,10 +67,12 @@ Developer kiểm tra Builder không trả lỗi nội bộ, không log ảnh/bas
 - **FR-004**: Mỗi thay đổi lỗi/log PHẢI kiểm tra không lộ secret, raw base64, raw graph hoặc stack trace.
 - **FR-005**: Mỗi thay đổi code PHẢI chạy `python -m pytest -q` hoặc ghi blocker môi trường.
 - **FR-006**: Mỗi task AI4SE PHẢI ghi evidence và chờ human confirmation.
+- **FR-007**: Mỗi thay đổi AIaaS result contract PHẢI kiểm tra field-level `invalid_result` không vào linking/final response.
 
 ### Key Entities
 
 - **ContractCheck**: đối chiếu schema giữa Backend, Builder, AIaaS và KG.
+- **FieldInvalidResultCheck**: kiểm tra field AIaaS không trích xuất được bị bỏ qua đúng cách.
 - **ErrorMappingCheck**: kiểm tra lỗi public từ downstream/internal failure.
 - **SecurityLogCheck**: kiểm tra log/response không lộ dữ liệu nhạy cảm.
 - **HumanConfirmation**: quyết định chấp nhận cuối của người phát triển.
@@ -81,8 +85,9 @@ Developer kiểm tra Builder không trả lỗi nội bộ, không log ảnh/bas
 - **SC-002**: Error mapping không lộ internal payload.
 - **SC-003**: Secret/base64/raw graph không xuất hiện trong log/response public.
 - **SC-004**: Pytest hoặc blocker được ghi nhận.
-- **SC-005**: Human confirmation được ghi vào evidence.
-- **SC-006**: Evidence AI4SE có task id, file, test và kết quả.
+- **SC-005**: Field-level `invalid_result` không xuất hiện trong response public.
+- **SC-006**: Human confirmation được ghi vào evidence.
+- **SC-007**: Evidence AI4SE có task id, file, test và kết quả.
 
 ## Assumptions
 

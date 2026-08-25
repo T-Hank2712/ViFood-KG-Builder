@@ -1,6 +1,6 @@
 # Implementation Plan: Normalize Link Response
 
-**Branch**: `003-normalize-link-response` | **Date**: 2026-08-25 | **Spec**: `spec.md`
+**Branch**: `003-normalize-link-response` | **Date**: 2026-06-27 | **Spec**: `spec.md`
 
 **Input**: Đặc tả chức năng từ `/specs/003-normalize-link-response/spec.md`
 
